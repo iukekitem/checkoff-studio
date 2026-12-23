@@ -1,0 +1,22 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local uploads, secrets, or generated checkoff exports
+.env
+*.env
+*.log
+output/
+tmp/

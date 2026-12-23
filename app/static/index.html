@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkoff Studio — $0 Pilot</title>
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <!-- Microsoft Fluent Top Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="app-grid-icon" aria-hidden="true">
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+      </div>
+      <div class="brand">
+        <span class="brand-title">Checkoff Studio</span>
+        <span class="brand-badge">$0 Pilot • Microsoft 365 Ready</span>
+      </div>
+    </div>
+    <nav class="topbar-nav">
+      <button class="nav-tab active" data-tab="workbench">Checkoff Workbench</button>
+      <button class="nav-tab" data-tab="blueprint">Microsoft 365 Blueprint</button>
+      <button class="nav-info-btn" id="btnOpenInfoModal" type="button" title="Executive overview of how the system works, models, APIs, and guardrails">
+        <span class="info-circle">i</span> How It Works &amp; Guardrails
+      </button>
+    </nav>
+    <div class="topbar-actions" id="topExportActions" style="display:none;">
+      <button class="btn btn-word" id="btnExportDocx">
+        <span class="btn-icon">W</span> Export Word (.docx)
+      </button>
+      <button class="btn btn-excel" id="btnExportXlsx">
+        <span class="btn-icon">X</span> Export Excel / SharePoint (.xlsx)
+      </button>
+      <button class="btn btn-neutral" id="btnExportJson">Power Automate JSON</button>
+    </div>
+  </header>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- TAB 1: WORKBENCH -->
+  <main id="tab-workbench" class="tab-panel active">
+    <!-- Upload & Config Card -->
+    <section class="upload-section" id="uploadSection">
+      <div class="card upload-card">
+        <div class="upload-header">
+          <div>
+            <h1>Standard, Law &amp; Ordinance to Compliance Checkoff Generator</h1>
+            <p class="subtitle">
+              Upload any technical standard, law, or ordinance (<code>.docx</code>, digital or scanned <code>.pdf</code>, <code>.txt</code> in EN, PT, ES) to generate a formatted Microsoft Word Checkoff with native <strong>Pass / Fail / N/A</strong> dropdowns and a SharePoint-ready Excel tracker — at <strong>$0 cost</strong>.
+            </p>
+          </div>
+          <button class="btn btn-outline" id="btnLoadSample">Load Sample Standard</button>
+        </div>
+
+        <div class="upload-grid">
+          <!-- Dropzone -->
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept=".pdf,.docx,.txt" hidden />
+            <div class="dropzone-icon">📄</div>
+            <div class="dropzone-title">Drop Standard or Ordinance PDF here</div>
+            <div class="dropzone-sub">or <button type="button" class="link-btn" id="btnBrowse">browse files</button> (.pdf, .docx, .txt)</div>
+            <div class="selected-file" id="selectedFileName"></div>
+          </div>
+
+          <!-- Configuration -->
+          <div class="config-panel">
+            <div class="form-row">
+              <label for="docType">Document Format</label>
+              <select id="docType">
+                <option value="auto" selected>Auto-Detect (Technical Standard or Law/Ordinance)</option>
+                <option value="standard">Technical Standard (Chapters / 2.2.1 / a) / i.)</option>
+                <option value="law">Law / Ordinance (EN / PT / ES — Art. / § / Incisos)</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <label for="aiProvider">Extraction Engine ($0 Hybrid)</label>
+              <select id="aiProvider">
+                <option value="none" selected>Offline Deterministic ($0 — Instant, 100% Verbatim, No API Key)</option>
+                <option value="gemini">Google Gemini Free Tier ($0 — Optional AI Refinement/Translation)</option>
+                <option value="ollama">Local Ollama ($0 — 100% On-Device Private AI)</option>
+                <option value="azure_openai">Microsoft Azure OpenAI (Enterprise Drop-In)</option>
+              </select>
+            </div>
+
+            <div id="aiConfigFields" class="ai-fields" style="display:none;">
+              <div class="form-row" id="rowApiKey">
+                <label for="aiApiKey">API Key</label>
+                <input type="password" id="aiApiKey" placeholder="Paste API key (kept only in memory)" />
+              </div>
+              <div class="form-row" id="rowEndpoint" style="display:none;">
+                <label for="aiEndpoint">Endpoint URL</label>
+                <input type="text" id="aiEndpoint" placeholder="http://localhost:11434 or https://your-resource.openai.azure.com" />
+              </div>
+              <div class="form-row">
+                <label for="aiModel">Model / Deployment</label>
+                <input type="text" id="aiModel" placeholder="gemini-2.5-flash" />
+              </div>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="translateEnglish" />
+                Translate Portuguese/Spanish ordinance into formal English
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label for="logoInput">Optional Header Logo (.png / .jpg)</label>
+              <div class="logo-row">
+                <input type="file" id="logoInput" accept="image/png,image/jpeg" />
+                <span id="logoStatus" class="muted-small">Default header badge</span>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-full" id="btnParse" disabled>
+              Parse &amp; Generate Checkoff Draft
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workspace (shown after parsing) -->
+    <section id="workspaceSection" class="workspace-section" style="display:none;">
+      <!-- KPI Strip -->
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <div class="kpi-label">Source Pages</div>
+          <div class="kpi-value" id="kpiPages">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Chapters / Appendices</div>
+          <div class="kpi-value" id="kpiChapters">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Clauses Selected</div>
+          <div class="kpi-value" id="kpiClauses">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Pass/Fail/N/A Dropdowns</div>
+          <div class="kpi-value accent-blue" id="kpiTestable">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Parse Time</div>
+          <div class="kpi-value" id="kpiTime">0.0s</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Pilot Run Cost</div>
+          <div class="kpi-value accent-green">$0.00</div>
+        </div>
+        <button class="btn btn-outline btn-sm" id="btnNewDoc">+ Upload Another Document</button>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Left Sidebar: Metadata + Chapter Scope -->
+        <aside class="sidebar">
+          <div class="card sidebar-card">
+            <div class="sidebar-title">Checkoff Cover &amp; Header Metadata</div>
+            <div class="meta-form">
+              <label>Checkoff Title
+                <input type="text" id="metaTitle" />
+              </label>
+              <div class="two-col">
+                <label>Checkoff ID
+                  <input type="text" id="metaId" />
+                </label>
+                <label>Author Initials
+                  <input type="text" id="metaInitials" maxlength="6" />
+                </label>
+              </div>
+              <label>Source Standard / Regulation
+                <input type="text" id="metaStandard" />
+              </label>
+              <div class="two-col">
+                <label>Version
+                  <input type="text" id="metaVersion" />
+                </label>
+                <label>Revision Date
+                  <input type="text" id="metaRevDate" />
+                </label>
+              </div>
+              <label>Approved By
+                <input type="text" id="metaApprovedBy" placeholder="Optional" />
+              </label>
+              <label>Version History Entry
+                <input type="text" id="metaVersionNote" />
+              </label>
+            </div>
+          </div>
+
+          <div class="card sidebar-card">
+            <div class="sidebar-title-row">
+              <span class="sidebar-title">Scope &amp; Clause Selector</span>
+              <div class="scope-btns">
+                <button class="link-btn" id="btnSelectTech">Technical</button>
+                <span>•</span>
+                <button class="link-btn" id="btnSelectAll">All</button>
+                <span>•</span>
+                <button class="link-btn" id="btnSelectNone">None</button>
+              </div>
+            </div>
+            <div class="tree-toolbar">
+              <span class="muted-small">Expand Chapters → Sections → Clauses → a) / i. / ii.</span>
+              <button class="link-btn" id="btnToggleExpandAll" style="font-size:11.5px;">Expand All</button>
+            </div>
+            <div id="chapterTree" class="chapter-tree"></div>
+          </div>
+        </aside>
+
+        <!-- Main Review Workbench -->
+        <section class="workbench-main">
+          <div class="card toolbar-card">
+            <input type="search" id="searchInput" class="search-input" placeholder="Search clauses, keywords, or clause IDs (e.g. 2.2.1, geolocation, MFA)..." />
+            <div class="filter-pills">
+              <button class="pill active" data-filter="all">All Items</button>
+              <button class="pill" data-filter="testable">Dropdown Items Only</button>
+              <button class="pill" data-filter="notes">Notes / Info</button>
+            </div>
+          </div>
+
+          <div id="previewContainer" class="preview-container"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- TAB 2: MICROSOFT 365 PRODUCTION BLUEPRINT -->
+  <main id="tab-blueprint" class="tab-panel">
+    <div class="blueprint-wrap">
+      <div class="card blueprint-hero">
+        <h1>Enterprise Rollout: From $0 Pilot to 100% Microsoft 365</h1>
+        <p class="subtitle">
+          This pilot proves the document-to-checkoff workflow today with <strong>zero licensing or API cost</strong>. Every output schema (Word Content Controls, SharePoint Excel Tracker, and Power Automate JSON) is engineered to plug directly into an existing Microsoft 365 stack.
+        </p>
+      </div>
+
+      <div class="blueprint-grid">
+        <div class="card bp-card">
+          <div class="bp-step">Phase 1 • Today ($0 Pilot)</div>
+          <h2>Local Checkoff Studio</h2>
+          <ul>
+            <li>Drop any Technical Standard, Law, or Ordinance into the local web app.</li>
+            <li>Deterministic layout parser + offline OCR extracts verbatim clauses with zero hallucination.</li>
+            <li>Compliance engineer filters chapters, edits text, and toggles Pass/Fail/N/A rows.</li>
+            <li>One-click export to native <strong>Microsoft Word (.docx)</strong> with Content Control dropdowns + <strong>Excel (.xlsx)</strong> ready for SharePoint Lists.</li>
+          </ul>
+        </div>
+
+        <div class="card bp-card bp-card-ms">
+          <div class="bp-step">Phase 2 • 100% Microsoft 365 Enterprise</div>
+          <h2>SharePoint + Power Automate + Copilot Studio</h2>
+          <ul>
+            <li><strong>Trigger:</strong> Engineer drops a new Standard, Law, or Ordinance into SharePoint library <code>Standards_To_Process</code>.</li>
+            <li><strong>Extraction:</strong> Power Automate calls Azure Document Intelligence / Python Azure Function + <strong>Azure OpenAI</strong> (same JSON schema exported by this pilot).</li>
+            <li><strong>Human-in-the-Loop:</strong> Draft rows land in a staging <strong>SharePoint List</strong> (<code>Status = Draft</code>) and trigger a <strong>Microsoft Teams Adaptive Card</strong> approval.</li>
+            <li><strong>Publish:</strong> Approved items auto-populate the master Word Checkoff template in SharePoint and append to Version History.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card bp-mapping">
+        <h2>1-to-1 Component Mapping</h2>
+        <table class="bp-table">
+          <thead>
+            <tr>
+              <th>Pipeline Stage</th>
+              <th>This $0 Pilot</th>
+              <th>Microsoft 365 Production Equivalent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Document Ingestion</td>
+              <td>Drag-and-drop PDF/DOCX upload</td>
+              <td>SharePoint Document Library Trigger (<code>When a file is created</code>)</td>
+            </tr>
+            <tr>
+              <td>Text &amp; Structure Parsing</td>
+              <td>PyMuPDF Deterministic Parser + Optional Free AI</td>
+              <td>Azure AI Document Intelligence + Azure OpenAI / Copilot Studio</td>
+            </tr>
+            <tr>
+              <td>Human Review Gate</td>
+              <td>Built-in Checkoff Workbench UI</td>
+              <td>SharePoint List (Staging) + Microsoft Teams Approval Card</td>
+            </tr>
+            <tr>
+              <td>Checkoff Output</td>
+              <td>Native Word <code>.docx</code> (<code>w:sdt</code> Pass/Fail/N/A dropdowns)</td>
+              <td>Word Online (Business) Connector / SharePoint Master Checkoff Library</td>
+            </tr>
+            <tr>
+              <td>Audit Tracking</td>
+              <td>Excel <code>.xlsx</code> + Power Automate JSON</td>
+              <td>SharePoint Lists + Power BI Compliance Dashboard</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- EXECUTIVE INFO & GUARDRAILS MODAL -->
+  <div id="infoModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle" style="display:none;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <div class="modal-eyebrow">Executive &amp; Technical Brief</div>
+          <h2 id="infoModalTitle">How Checkoff Studio Works &amp; Guardrails</h2>
+        </div>
+        <button class="modal-close" id="btnCloseInfoModal" type="button" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 1. What It Does -->
+        <section class="modal-section">
+          <h3>1. What It Does — The 4-Step Workflow</h3>
+          <div class="info-steps">
+            <div class="info-step">
+              <div class="info-step-num">1</div>
+              <div>
+                <strong>Ingest Any Format</strong>
+                <p>Accepts Word standards (<code>.docx</code>), digital PDFs, scanned image-only gazette PDFs, and plain text in English, Portuguese, or Spanish.</p>
+              </div>
+            </div>
+            <div class="info-step">
+              <div class="info-step-num">2</div>
+              <div>
+                <strong>Extract &amp; Classify Verbatim</strong>
+                <p>Reconstructs exact Chapters, Sections, Clauses (<code>2.2.1</code>, <code>C.3.8</code>, <code>Art. 1º</code>), and sub-items (<code>a)</code>, <code>i.</code>, <code>ii.</code>), flagging normative obligations vs. notes/boilerplate.</p>
+              </div>
+            </div>
+            <div class="info-step">
+              <div class="info-step-num">3</div>
+              <div>
+                <strong>Engineer Review Gate</strong>
+                <p>Compliance engineers filter scope across 4 hierarchy levels, edit wording inline, and toggle which items require a <code>Pass / Fail / N/A</code> determination.</p>
+              </div>
+            </div>
+            <div class="info-step">
+              <div class="info-step-num">4</div>
+              <div>
+                <strong>Native Microsoft Export</strong>
+                <p>Generates a formatted Microsoft Word Checkoff (<code>.docx</code>) with interactive Word dropdowns, a SharePoint-ready Excel tracker (<code>.xlsx</code>), and Power Automate JSON.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Models, Engines & APIs -->
+        <section class="modal-section">
+          <h3>2. Engines, Models &amp; APIs — Plain-English Breakdown</h3>
+          <table class="info-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Technology</th>
+                <th>What It Does</th>
+                <th>Where It Runs &amp; Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Word Standard Parser</strong></td>
+                <td><code>python-docx</code> + OOXML</td>
+                <td>Reads Word's native outline levels and XML numbering so auto-numbered chapters, appendices, clauses, and lists extract accurately.</td>
+                <td><span class="tag tag-local">100% Local • $0</span></td>
+              </tr>
+              <tr>
+                <td><strong>Digital PDF Parser</strong></td>
+                <td><code>PyMuPDF</code> (Layout Engine)</td>
+                <td>Re-joins tabbed columns by horizontal position and strips repeating page headers, footers, and Tables of Contents.</td>
+                <td><span class="tag tag-local">100% Local • $0</span></td>
+              </tr>
+              <tr>
+                <td><strong>Scanned PDF OCR</strong></td>
+                <td><code>RapidOCR</code> (ONNX Runtime)</td>
+                <td>Offline vision model that activates automatically only on image-only scans (e.g., official gazettes) on macOS &amp; Windows.</td>
+                <td><span class="tag tag-local">100% Local • $0</span></td>
+              </tr>
+              <tr>
+                <td><strong>Optional AI Layer</strong></td>
+                <td>Gemini Free / Local Ollama / <strong>Azure OpenAI</strong></td>
+                <td><em>Off by default.</em> Only runs if selected for unstructured prose cleanup or Portuguese/Spanish → English translation. Swaps cleanly into an enterprise Azure OpenAI tenant in production.</td>
+                <td><span class="tag tag-opt">Optional • $0 Pilot / Azure M365</span></td>
+              </tr>
+              <tr>
+                <td><strong>Microsoft Exporters</strong></td>
+                <td>OOXML <code>&lt;w:sdt&gt;</code> + <code>openpyxl</code></td>
+                <td>Writes real Microsoft Word Dropdown Content Controls (<code>Pass / Fail / N/A</code>), dynamic page numbers, and Excel Data Validation.</td>
+                <td><span class="tag tag-local">100% Local • $0</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- 3. Guardrails & Governance -->
+        <section class="modal-section">
+          <h3>3. Guardrails, Accuracy &amp; Data Privacy</h3>
+          <div class="guardrail-grid">
+            <div class="guardrail-card">
+              <h4>Zero Hallucination by Default</h4>
+              <p>Offline deterministic mode extracts <strong>100% verbatim source text</strong> and exact clause IDs—no generative AI rewrites or invents requirements.</p>
+            </div>
+            <div class="guardrail-card">
+              <h4>Mandatory Human-in-the-Loop</h4>
+              <p>All output starts as an editable <strong>Draft</strong>. A compliance engineer must review, approve scope, and export before any checkoff is used in an audit.</p>
+            </div>
+            <div class="guardrail-card">
+              <h4>Strict Data Privacy</h4>
+              <p>In default offline mode, <strong>zero bytes leave your computer</strong>. Optional API keys stay only in browser memory and are never written to disk or logs.</p>
+            </div>
+            <div class="guardrail-card">
+              <h4>Testability &amp; Vertical Scope (iGaming / iLottery / Retail)</h4>
+              <p>Offline rules separate normative obligations (<code>shall</code>, <code>must</code>, <code>prohibited</code>, <code>deverá</code>, <code>deberá</code>) from <code>NOTE:</code> callouts, intros, and glossaries. Vertical-specific applicability (e.g., iGaming vs. iLottery) is controlled by the engineer via the 4-level selector—or assisted by the optional AI layer.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="modal-footer">
+        <span class="muted-small">Pilot Mode: Local FastAPI Web App • Zero Licensing Cost • Ready for Microsoft 365 Phase 2</span>
+        <button class="btn btn-primary" id="btnCloseInfoModalFooter" type="button">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=5"></script>
+</body>
+</html>
