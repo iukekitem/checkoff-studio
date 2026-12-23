@@ -125,6 +125,78 @@ body {
   transition: background 0.15s, border-color 0.15s;
 }
 .nav-info-btn:hover { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.5); }
+
+.savings-pill-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+}
+.savings-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(16, 124, 16, 0.28);
+  border: 1px solid rgba(108, 203, 95, 0.55);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.savings-pill:hover { background: rgba(16, 124, 16, 0.45); }
+.savings-docs-badge {
+  background: rgba(255,255,255,0.18);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.savings-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 280px;
+  background: #ffffff;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  padding: 14px;
+  z-index: 250;
+}
+.savings-pop-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.savings-pop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.savings-pop-grid div {
+  display: flex;
+  flex-direction: column;
+  background: #faf9f8;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 7px 9px;
+}
+.savings-pop-grid strong { font-size: 15px; color: var(--excel-green); margin-top: 2px; }
+.savings-pop-note {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
 .info-circle {
   display: inline-flex;
   align-items: center;
@@ -456,6 +528,8 @@ body {
 }
 .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
 .kpi-value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+.kpi-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.kpi-card-savings { border-left: 4px solid var(--excel-green); background: #f6fbf6; }
 .accent-blue { color: var(--ms-blue); }
 .accent-green { color: var(--excel-green); }
 .kpi-strip .btn { margin-left: auto; }

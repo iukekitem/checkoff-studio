@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Checkoff Studio — $0 Pilot</title>
-  <link rel="stylesheet" href="/static/styles.css?v=5" />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
 </head>
 <body>
   <!-- Microsoft Fluent Top Bar -->
@@ -26,6 +26,24 @@
       <button class="nav-info-btn" id="btnOpenInfoModal" type="button" title="Executive overview of how the system works, models, APIs, and guardrails">
         <span class="info-circle">i</span> How It Works &amp; Guardrails
       </button>
+      <div class="savings-pill-wrap">
+        <button class="savings-pill" id="btnCumulativeSavings" type="button" title="Cumulative time saved across completed checkoffs (click for details)">
+          <span>⏱</span>
+          <span id="cumulativeHoursText">Total Saved: 0.0 hrs</span>
+          <span class="savings-docs-badge" id="cumulativeDocsBadge">0 docs</span>
+        </button>
+        <div class="savings-popover" id="savingsPopover" style="display:none;">
+          <div class="savings-pop-title">Cumulative Time Saved</div>
+          <div class="savings-pop-grid">
+            <div><span class="muted-small">Completed Checkoffs</span><strong id="popDocsCount">0</strong></div>
+            <div><span class="muted-small">Total Hours Saved</span><strong id="popHoursTotal">0.0 hrs</strong></div>
+            <div><span class="muted-small">Workdays Saved (8h)</span><strong id="popDaysTotal">0.0 days</strong></div>
+            <div><span class="muted-small">Total Clauses Built</span><strong id="popClausesTotal">0</strong></div>
+          </div>
+          <div class="savings-pop-note">Updates automatically each time you export a completed checkoff (.docx, .xlsx, or JSON).</div>
+          <button class="link-btn" id="btnResetSavings" type="button" style="font-size:11.5px;color:#a4262c;">Reset Counter</button>
+        </div>
+      </div>
     </nav>
     <div class="topbar-actions" id="topExportActions" style="display:none;">
       <button class="btn btn-word" id="btnExportDocx">
@@ -145,6 +163,11 @@
         <div class="kpi-card">
           <div class="kpi-label">Parse Time</div>
           <div class="kpi-value" id="kpiTime">0.0s</div>
+        </div>
+        <div class="kpi-card kpi-card-savings" id="kpiSavingsCard" title="Generous estimate vs. manual checkoff creation (template setup, clause formatting, dropdown insertion, and QA)">
+          <div class="kpi-label">Est. Time Saved</div>
+          <div class="kpi-value accent-green" id="kpiTimeSaved">0.0 hrs</div>
+          <div class="kpi-sub" id="kpiTimeSavedSub">vs. manual effort</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Pilot Run Cost</div>
@@ -427,6 +450,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

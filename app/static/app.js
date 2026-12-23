@@ -6,8 +6,77 @@
   let searchQuery = "";
   let expandedNodes = new Set();
   let allExpanded = false;
+  let currentDocSessionId = null;
+  let currentDocCounted = false;
+
+  const SAVINGS_STORAGE_KEY = "checkoff_studio_cumulative_savings_v1";
 
   const $ = (id) => document.getElementById(id);
+
+  function loadCumulativeSavings() {
+    try {
+      const raw = localStorage.getItem(SAVINGS_STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_e) {}
+    return { docs: 0, minutes: 0, clauses: 0 };
+  }
+
+  function saveCumulativeSavings(data) {
+    try {
+      localStorage.setItem(SAVINGS_STORAGE_KEY, JSON.stringify(data));
+    } catch (_e) {}
+    renderCumulativeSavings(data);
+  }
+
+  function formatDuration(minutes) {
+    if (minutes < 60) return `${Math.ceil(minutes)} min`;
+    const hrs = minutes / 60;
+    return `${hrs.toFixed(1)} hrs`;
+  }
+
+  function renderCumulativeSavings(data = loadCumulativeSavings()) {
+    const hrs = (data.minutes / 60).toFixed(1);
+    const days = (data.minutes / 480).toFixed(1);
+    $("cumulativeHoursText").textContent = `Total Saved: ${hrs} hrs`;
+    $("cumulativeDocsBadge").textContent = `${data.docs} ${data.docs === 1 ? "doc" : "docs"}`;
+    $("popDocsCount").textContent = String(data.docs);
+    $("popHoursTotal").textContent = `${hrs} hrs`;
+    $("popDaysTotal").textContent = `${days} days`;
+    $("popClausesTotal").textContent = String(data.clauses);
+  }
+
+  function estimateDocTimeSavedMinutes() {
+    if (!currentDoc) return { minutes: 0, clauses: 0, testable: 0, nonTestable: 0, ocrPages: 0 };
+    let clauses = 0;
+    let testable = 0;
+    let nonTestable = 0;
+
+    currentDoc.chapters.forEach((ch) => {
+      if (!ch.included) return;
+      ch.sections.forEach((sec) => {
+        if (!sec.included) return;
+        sec.clauses.forEach((cl) => {
+          if (!cl.included) return;
+          clauses++;
+          cl.items.forEach((it) => {
+            if (!it.included) return;
+            if (it.testable) testable++;
+            else nonTestable++;
+          });
+        });
+      });
+    });
+
+    if (clauses === 0) return { minutes: 0, clauses: 0, testable: 0, nonTestable: 0, ocrPages: 0 };
+
+    // Generous human-effort estimate (estimating up):
+    // 25 min base template/cover/TOC setup + 3.5 min per clause + 1.5 min per Pass/Fail/N/A dropdown + 0.5 min per note/stem + 4 min per OCR page
+    const ocrMatch = (currentDoc.parser_mode || "").match(/\((\d+)p\)/);
+    const ocrPages = ocrMatch ? parseInt(ocrMatch[1], 10) : 0;
+    const rawMinutes = 25 + clauses * 3.5 + testable * 1.5 + nonTestable * 0.5 + ocrPages * 4;
+    const roundedUp = Math.ceil(rawMinutes / 5) * 5;
+    return { minutes: roundedUp, clauses, testable, nonTestable, ocrPages };
+  }
 
   function showToast(msg) {
     const el = $("toast");
@@ -44,6 +113,25 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && infoBackdrop.style.display === "flex") closeInfoModal();
   });
+
+  // Cumulative Savings Popover & Reset
+  const savingsPopover = $("savingsPopover");
+  $("btnCumulativeSavings").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = savingsPopover.style.display === "block";
+    savingsPopover.style.display = isOpen ? "none" : "block";
+  });
+  document.addEventListener("click", (e) => {
+    if (!savingsPopover.contains(e.target) && e.target !== $("btnCumulativeSavings")) {
+      savingsPopover.style.display = "none";
+    }
+  });
+  $("btnResetSavings").addEventListener("click", () => {
+    saveCumulativeSavings({ docs: 0, minutes: 0, clauses: 0 });
+    savingsPopover.style.display = "none";
+    showToast("Cumulative time-saved counter reset");
+  });
+  renderCumulativeSavings();
 
   // Dropzone & File Input
   const dropzone = $("dropzone");
@@ -163,6 +251,8 @@
 
   function loadWorkspace(doc) {
     currentDoc = doc;
+    currentDocSessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    currentDocCounted = false;
     expandedNodes = new Set();
     allExpanded = false;
     $("btnToggleExpandAll").textContent = "Expand All";
@@ -325,6 +415,12 @@
     $("kpiClauses").textContent = clausesSel;
     $("kpiTestable").textContent = testableSel;
     $("kpiTime").textContent = `${currentDoc.stats.parse_seconds}s`;
+
+    const est = estimateDocTimeSavedMinutes();
+    $("kpiTimeSaved").textContent = est.minutes > 0 ? `~${formatDuration(est.minutes)}` : "0 min";
+    const workdays = (est.minutes / 480).toFixed(1);
+    $("kpiTimeSavedSub").textContent =
+      est.minutes >= 480 ? `≈ ${workdays} workdays saved` : "vs. manual creation";
   }
 
   function renderChapterTree() {
@@ -720,6 +816,21 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+
+      // Record completed document into persistent cumulative counter (once per parsed document)
+      if (!currentDocCounted) {
+        const est = estimateDocTimeSavedMinutes();
+        if (est.minutes > 0) {
+          const totals = loadCumulativeSavings();
+          totals.docs += 1;
+          totals.minutes += est.minutes;
+          totals.clauses += est.clauses;
+          saveCumulativeSavings(totals);
+          currentDocCounted = true;
+          showToast(`Downloaded ${filename} • +${formatDuration(est.minutes)} added to Total Saved!`);
+          return;
+        }
+      }
       showToast(`Downloaded ${filename}`);
     } catch (err) {
       showToast(`Export error: ${err.message}`);
